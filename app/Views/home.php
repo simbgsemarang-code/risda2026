@@ -395,7 +395,7 @@
                     <h4 class="modern-card-title">SPAM</h4>
                     <p class="modern-card-text">Sistem Penyediaan Air Minum di Cilacap yang mengatur jalannya proses layanan distribusi air.</p>
                     <div class="modern-card-footer">
-                        <a href="https://spam.psda1.cilacapkab.go.id/" target="_blank" class="modern-card-link">
+                        <a href="https://spam.psda.cilacapkab.go.id/" target="_blank" rel="noopener noreferrer" class="modern-card-link">
                             Selengkapnya 
                             <span class="modern-card-link-icon"><i class="fas fa-arrow-right"></i></span>
                         </a>
