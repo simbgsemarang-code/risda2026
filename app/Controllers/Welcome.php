@@ -71,9 +71,65 @@ class Welcome extends BaseController
         return redirect()->to(site_url('Welcome/digital') . '#air-baku');
     }
 
-    public function statistik(string $uptd = 'all', string $ajax = 'no'): ResponseInterface
+    public function statistik(string $uptd = 'all', string $ajax = 'no'): string
     {
-        return redirect()->to(site_url('Welcome/digital') . '#statistik');
+        $db = Database::connect();
+        $uptd = rawurldecode($uptd);
+        $categories = [
+            'Irigasi' => ['irigasi', 'KONDISI', 'PANJANG'],
+            'Saluran Pembuang' => ['saluran_pembuang', 'Kondisi', 'PANJANG'],
+            'Drainase Perkotaan' => ['drainase', 'Kondisi', 'Panjang__m'],
+            'Bendung' => ['bendung', 'KONDISI', null],
+            'Pelengkap Irigasi' => ['p_irigasi', 'KONDISI', null],
+            'Pelengkap Pembuang' => ['pelengkap_pembuang', 'KONDISI', null],
+            'Air Baku' => ['sumur', 'Kondisi', null],
+        ];
+        $stats = [];
+        $grouped = [];
+        foreach ($categories as $label => [$table, $condition, $length]) {
+            $builder = $db->table($table)->select("$condition AS kondisi, COUNT(*) AS jumlah", false);
+            if ($length !== null) {
+                $builder->select("SUM($length) AS panjang", false);
+            }
+            if ($uptd !== 'all') {
+                $builder->where('UPTD', $uptd);
+            }
+            $stats[$label] = $builder->groupBy($condition)->get()->getResultArray();
+            foreach (['UPTD' => 'KEMANTREN', 'Kecamatan' => 'Desa'] as $region => $subregion) {
+                // Drainage records do not have a KEMANTREN column.
+                if ($table === 'drainase' && $region === 'UPTD') {
+                    $subregion = 'DESA';
+                }
+                $regional = $db->table($table)->select("$region AS wilayah, $subregion AS bagian, COUNT(*) AS jumlah", false);
+                if ($length !== null) {
+                    $regional->select("SUM($length) AS panjang", false);
+                }
+                if ($uptd !== 'all') {
+                    $regional->where('UPTD', $uptd);
+                }
+                foreach ($regional->groupBy([$region, $subregion])->get()->getResultArray() as $row) {
+                    $name = trim((string) ($row['wilayah'] ?? '')) ?: 'Belum ada data';
+                    $child = trim((string) ($row['bagian'] ?? '')) ?: 'Belum ada data';
+                    if (!isset($grouped[$label][$region][$name])) {
+                        $grouped[$label][$region][$name] = ['jumlah' => 0, 'panjang' => 0.0, 'children' => []];
+                    }
+                    $grouped[$label][$region][$name]['jumlah'] += (int) $row['jumlah'];
+                    $grouped[$label][$region][$name]['panjang'] += (float) ($row['panjang'] ?? 0);
+                    $grouped[$label][$region][$name]['children'][$child] = $row;
+                }
+                if (isset($grouped[$label][$region])) {
+                    ksort($grouped[$label][$region], SORT_NATURAL | SORT_FLAG_CASE);
+                }
+            }
+        }
+        $regions = $db->table('uptd')->select('uptd')->orderBy('uptd')->get()->getResultArray();
+        $classes = array_fill(0, 9, 'nav-item nav-link');
+        $classes[6] = 'btn btn-primary rounded-pill py-2 px-4 ms-3 flex-shrink-0';
+        return view('layouts/main', [
+            'c' => $classes,
+            'visitorTotal' => 0,
+            'content' => view('statistik_ci4', compact('stats', 'regions', 'uptd', 'grouped')),
+        ]);
     }
 
     public function digital(): string
