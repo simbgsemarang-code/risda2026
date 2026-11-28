@@ -94,7 +94,15 @@ class Welcome extends BaseController
             if ($uptd !== 'all') {
                 $builder->where('UPTD', $uptd);
             }
-            $stats[$label] = $builder->groupBy($condition)->get()->getResultArray();
+            $stats[$label] = [];
+            foreach ($builder->groupBy($condition)->get()->getResultArray() as $row) {
+                $key = trim((string) ($row['kondisi'] ?? '')) ?: 'Belum ada data';
+                if (!isset($stats[$label][$key])) {
+                    $stats[$label][$key] = ['kondisi' => $key, 'jumlah' => 0, 'panjang' => 0.0];
+                }
+                $stats[$label][$key]['jumlah'] += (int) $row['jumlah'];
+                $stats[$label][$key]['panjang'] += (float) ($row['panjang'] ?? 0);
+            }
             foreach (['UPTD' => 'KEMANTREN', 'Kecamatan' => 'Desa'] as $region => $subregion) {
                 // Drainage records do not have a KEMANTREN column.
                 if ($table === 'drainase' && $region === 'UPTD') {
@@ -115,7 +123,11 @@ class Welcome extends BaseController
                     }
                     $grouped[$label][$region][$name]['jumlah'] += (int) $row['jumlah'];
                     $grouped[$label][$region][$name]['panjang'] += (float) ($row['panjang'] ?? 0);
-                    $grouped[$label][$region][$name]['children'][$child] = $row;
+                    if (!isset($grouped[$label][$region][$name]['children'][$child])) {
+                        $grouped[$label][$region][$name]['children'][$child] = ['jumlah' => 0, 'panjang' => 0.0];
+                    }
+                    $grouped[$label][$region][$name]['children'][$child]['jumlah'] += (int) $row['jumlah'];
+                    $grouped[$label][$region][$name]['children'][$child]['panjang'] += (float) ($row['panjang'] ?? 0);
                 }
                 if (isset($grouped[$label][$region])) {
                     ksort($grouped[$label][$region], SORT_NATURAL | SORT_FLAG_CASE);
